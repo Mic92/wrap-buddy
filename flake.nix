@@ -4,10 +4,6 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
-    treefmt-nix = {
-      url = "github:numtide/treefmt-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
   };
 
   outputs =
@@ -17,10 +13,6 @@
         "x86_64-linux"
         "aarch64-linux"
         "aarch64-darwin"
-      ];
-
-      imports = [
-        inputs.treefmt-nix.flakeModule
       ];
 
       perSystem =
@@ -68,15 +60,43 @@
                 }
               );
             in
-            packages // devShells // linuxChecks;
+            packages // devShells // linuxChecks // { treefmt = config.formatter.check inputs.self; };
 
-          treefmt = {
-            projectRootFile = "flake.nix";
-            programs = {
-              clang-format.enable = true;
-              nixfmt.enable = true;
-              mdformat.enable = true;
-              shfmt.enable = true;
+          formatter = pkgs.treefmt.withConfig {
+            runtimeInputs = [
+              pkgs.clang-tools
+              pkgs.mdformat
+              pkgs.nixfmt-rs
+              pkgs.shfmt
+            ];
+            settings.formatter = {
+              clang-format = {
+                command = "clang-format";
+                options = [ "-i" ];
+                includes = [
+                  "*.c"
+                  "*.cc"
+                  "*.h"
+                ];
+              };
+              mdformat = {
+                command = "mdformat";
+                includes = [ "*.md" ];
+              };
+              nixfmt = {
+                command = "nixfmt";
+                includes = [ "*.nix" ];
+              };
+              shfmt = {
+                command = "shfmt";
+                options = [
+                  "-w"
+                  "-i"
+                  "2"
+                  "-s"
+                ];
+                includes = [ "*.sh" ];
+              };
             };
           };
 
@@ -86,7 +106,7 @@
               pkgs.clang-tools
               pkgs.jq
               pkgs.xxd
-              config.treefmt.build.wrapper
+              config.formatter
             ];
           };
         };
